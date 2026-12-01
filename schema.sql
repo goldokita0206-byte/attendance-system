@@ -24,3 +24,14 @@ INSERT INTO employees (name, department, qr_token) VALUES
 ('佐藤 花子', '総務部', 'EMP002'),
 ('鈴木 一郎', '開発部', 'EMP003')
 ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS correction_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL,
+    punch_type TEXT NOT NULL CHECK(punch_type IN ('in', 'out')),
+    requested_time TEXT NOT NULL,
+    reason TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'approved', 'rejected')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+);

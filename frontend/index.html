@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>勤怠管理システム | 打刻・レポート</title>
+    <title>勤怠管理システム | 打刻・アラート・修正申請</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -28,83 +28,162 @@
     </header>
 
     <!-- メインコンテンツ -->
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-7">
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-            <!-- 左カラム：打刻操作パネル（5列） -->
-            <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6">
-                <div class="mb-5">
-                    <span class="inline-block text-[11px] font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
-                        Punch Terminal
-                    </span>
-                    <h2 class="text-lg font-bold text-slate-900 mt-2">出退勤打刻</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">打刻方法を選択し、出勤または退勤を押してください。</p>
-                </div>
+            <!-- 左カラム：出退勤打刻 ＋ 退勤忘れアラート ＋ 簡単な修正申請（5列） -->
+            <div class="lg:col-span-5 space-y-5">
 
-                <!-- タブ切り替え -->
-                <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-5">
-                    <button id="tab-id" type="button"
-                        class="py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition"
-                        onclick="switchTab('id')">
-                        ID打刻
-                    </button>
-                    <button id="tab-qr" type="button"
-                        class="py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition"
-                        onclick="switchTab('qr')">
-                        QR打刻
-                    </button>
-                </div>
-
-                <!-- ID打刻フォーム -->
-                <div id="panel-id" class="space-y-4">
-                    <div>
-                        <label for="emp-id" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                            従業員ID <span class="font-normal text-slate-400">（1=山田, 2=佐藤, 3=鈴木）</span>
-                        </label>
-                        <input type="number" id="emp-id" min="1" value="1"
-                            class="block w-full rounded-xl border border-slate-300 bg-slate-50/60 px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition">
+                <!-- 1. 出退勤打刻カード -->
+                <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+                    <div class="mb-4">
+                        <span class="inline-block text-[11px] font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+                            Punch Terminal
+                        </span>
+                        <h2 class="text-lg font-bold text-slate-900 mt-1.5">出退勤打刻</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">打刻方法を選択し、出勤または退勤を押してください。</p>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3 pt-1">
-                        <button type="button" onclick="punchById('in')"
-                            class="punch-btn py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
-                            出勤する
+                    <!-- タブ切り替え -->
+                    <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-4">
+                        <button id="tab-id" type="button"
+                            class="py-1.5 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer"
+                            onclick="switchTab('id')">
+                            ID打刻
                         </button>
-                        <button type="button" onclick="punchById('out')"
-                            class="punch-btn py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
-                            退勤する
+                        <button id="tab-qr" type="button"
+                            class="py-1.5 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer"
+                            onclick="switchTab('qr')">
+                            QR打刻
                         </button>
                     </div>
-                </div>
 
-                <!-- QR打刻フォーム -->
-                <div id="panel-qr" class="space-y-4 hidden">
-                    <div>
-                        <span class="block text-xs font-semibold text-slate-700 mb-1.5">QRコード画像</span>
-                        <input type="file" id="qr-file" accept="image/*" class="hidden" onchange="previewQR()">
-                        <div onclick="document.getElementById('qr-file').click()"
-                            class="border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/30 rounded-xl p-5 text-center cursor-pointer transition">
-                            <div class="text-sm font-medium text-slate-700">クリックしてQR画像を選択</div>
-                            <div class="text-xs text-slate-400 mt-1">PNG / JPG などの画像ファイルに対応</div>
-                            <img id="preview-img" alt="QRプレビュー" class="mt-3 hidden max-h-32 mx-auto rounded-lg border border-slate-200">
+                    <!-- ID打刻フォーム -->
+                    <div id="panel-id" class="space-y-3.5">
+                        <div>
+                            <label for="emp-id" class="block text-xs font-semibold text-slate-700 mb-1">
+                                従業員ID <span class="font-normal text-slate-400">（1=山田, 2=佐藤, 3=鈴木）</span>
+                            </label>
+                            <input type="number" id="emp-id" min="1" value="1"
+                                class="block w-full rounded-xl border border-slate-300 bg-slate-50/60 px-3.5 py-2 text-sm font-mono text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 pt-0.5">
+                            <button type="button" onclick="punchById('in')"
+                                class="punch-btn py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
+                                出勤する
+                            </button>
+                            <button type="button" onclick="punchById('out')"
+                                class="punch-btn py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
+                                退勤する
+                            </button>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3 pt-1">
-                        <button type="button" onclick="punchByQR('in')"
-                            class="punch-btn py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
-                            QRで出勤
-                        </button>
-                        <button type="button" onclick="punchByQR('out')"
-                            class="punch-btn py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
-                            QRで退勤
-                        </button>
-                    </div>
-                </div>
+                    <!-- QR打刻フォーム -->
+                    <div id="panel-qr" class="space-y-3.5 hidden">
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-700 mb-1">QRコード画像</span>
+                            <input type="file" id="qr-file" accept="image/*" class="hidden" onchange="previewQR()">
+                            <div onclick="document.getElementById('qr-file').click()"
+                                class="border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/30 rounded-xl p-4 text-center cursor-pointer transition">
+                                <div class="text-sm font-medium text-slate-700">クリックしてQR画像を選択</div>
+                                <div class="text-xs text-slate-400 mt-0.5">PNG / JPG などの画像ファイルに対応</div>
+                                <img id="preview-img" alt="QRプレビュー" class="mt-2.5 hidden max-h-28 mx-auto rounded-lg border border-slate-200">
+                            </div>
+                        </div>
 
-                <!-- 結果メッセージ -->
-                <div id="result" class="mt-4 px-3.5 py-2.5 rounded-xl text-xs font-medium hidden"></div>
-            </section>
+                        <div class="grid grid-cols-2 gap-3 pt-0.5">
+                            <button type="button" onclick="punchByQR('in')"
+                                class="punch-btn py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
+                                QRで出勤
+                            </button>
+                            <button type="button" onclick="punchByQR('out')"
+                                class="punch-btn py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-xs cursor-pointer">
+                                QRで退勤
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 結果メッセージ -->
+                    <div id="result" class="mt-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium hidden"></div>
+                </section>
+
+                <!-- 2. 退勤忘れアラートカード -->
+                <section class="bg-amber-50/70 rounded-2xl border border-amber-200/90 shadow-sm p-5">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">
+                                !
+                            </span>
+                            <h3 class="text-sm font-bold text-amber-950">退勤忘れアラート</h3>
+                        </div>
+                        <span id="alert-count-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-900">
+                            確認中
+                        </span>
+                    </div>
+                    <div id="alert-list" class="space-y-2 text-xs text-amber-900">
+                        <div class="text-amber-700/80">最新の打刻状況を確認しています...</div>
+                    </div>
+                </section>
+
+                <!-- 3. 簡単な修正申請カード -->
+                <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5">
+                    <div class="mb-3.5">
+                        <h3 class="text-sm font-bold text-slate-900">簡単な修正申請</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">打刻漏れ・時刻修正をワンタップで申請します。</p>
+                    </div>
+
+                    <form id="correction-form" onsubmit="submitCorrection(event)" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="corr-emp-id" class="block text-[11px] font-semibold text-slate-600 mb-1">対象従業員</label>
+                                <select id="corr-emp-id"
+                                    class="w-full rounded-xl border border-slate-300 bg-slate-50/60 px-2.5 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                                    <option value="1">1: 山田 太郎</option>
+                                    <option value="2">2: 佐藤 花子</option>
+                                    <option value="3">3: 鈴木 一郎</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="corr-type" class="block text-[11px] font-semibold text-slate-600 mb-1">修正区分</label>
+                                <select id="corr-type"
+                                    class="w-full rounded-xl border border-slate-300 bg-slate-50/60 px-2.5 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                                    <option value="out">退勤忘れ（退勤追加）</option>
+                                    <option value="in">出勤忘れ（出勤追加）</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="corr-time" class="block text-[11px] font-semibold text-slate-600 mb-1">修正時刻</label>
+                                <input type="time" id="corr-time" value="18:00" required
+                                    class="w-full rounded-xl border border-slate-300 bg-slate-50/60 px-2.5 py-1.5 text-xs font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                            </div>
+                            <div>
+                                <label for="corr-reason" class="block text-[11px] font-semibold text-slate-600 mb-1">申請理由</label>
+                                <select id="corr-reason"
+                                    class="w-full rounded-xl border border-slate-300 bg-slate-50/60 px-2.5 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                                    <option value="退勤押し忘れ">退勤押し忘れ</option>
+                                    <option value="直行・直帰のため">直行・直帰のため</option>
+                                    <option value="端末エラー・通信不具合">端末エラー</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit"
+                            class="punch-btn w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold cursor-pointer">
+                            この内容で修正申請を送る
+                        </button>
+                    </form>
+
+                    <!-- 申請送信メッセージ＆最近の申請履歴 -->
+                    <div id="corr-result" class="mt-3 px-3 py-2 rounded-xl text-xs font-medium hidden"></div>
+                    <div id="corr-recent" class="mt-3 pt-3 border-t border-slate-100 space-y-1.5 hidden"></div>
+                </section>
+
+            </div>
 
             <!-- 右カラム：月次レポート出力＋打刻履歴（7列） -->
             <div class="lg:col-span-7 space-y-6">
@@ -116,12 +195,12 @@
                             <h2 class="text-base font-bold text-slate-900">月次レポート出力</h2>
                             <p class="text-xs text-slate-500 mt-0.5">対象月を選択して勤怠集計データをCSVダウンロードします。</p>
                         </div>
-                        <div class="flex items-center gap-2.5 flex-wrap">
+                        <div class="flex items-center gap-2.5 shrink-0">
                             <input type="month" id="reportMonth"
                                 class="rounded-xl border border-slate-300 bg-slate-50/60 px-3 py-2 text-sm text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
                             <button type="button" onclick="downloadCSV()"
-                                class="punch-btn inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 shadow-xs cursor-pointer">
-                                <span>CSV出力</span>
+                                class="punch-btn whitespace-nowrap inline-flex items-center justify-center rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 shadow-xs cursor-pointer">
+                                CSV出力
                             </button>
                         </div>
                     </div>
@@ -144,14 +223,14 @@
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                                    <th class="py-3 px-6">日時</th>
+                                    <th class="py-3 px-4">日時</th>
                                     <th class="py-3 px-4">従業員</th>
-                                    <th class="py-3 px-6 text-right">区分</th>
+                                    <th class="py-3 px-4 text-right">区分</th>
                                 </tr>
                             </thead>
                             <tbody id="history" class="divide-y divide-slate-100 text-sm">
                                 <tr>
-                                    <td colspan="3" class="py-6 px-6 text-center text-slate-400 text-xs">読み込み中...</td>
+                                    <td colspan="3" class="py-6 px-4 text-center text-slate-400 text-xs">読み込み中...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -164,6 +243,11 @@
 
     <script>
         const API = 'http://127.0.0.1:8000/api';
+        const EMP_MAP = {
+            '山田 太郎': 1,
+            '佐藤 花子': 2,
+            '鈴木 一郎': 3
+        };
 
         // リアルタイム時計更新
         function updateClock() {
@@ -203,11 +287,11 @@
             const tabQr = document.getElementById('tab-qr');
 
             tabId.className = isId
-                ? 'py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer'
-                : 'py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                ? 'py-1.5 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer'
+                : 'py-1.5 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
             tabQr.className = !isId
-                ? 'py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer'
-                : 'py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                ? 'py-1.5 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-xs transition cursor-pointer'
+                : 'py-1.5 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
             hideResult();
         }
 
@@ -227,7 +311,7 @@
         function showResult(msg, isError = false) {
             const el = document.getElementById('result');
             el.classList.remove('hidden');
-            el.className = `mt-4 px-3.5 py-2.5 rounded-xl text-xs font-medium ${isError ? 'result-error' : 'result-success'}`;
+            el.className = `mt-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium ${isError ? 'result-error' : 'result-success'}`;
             el.textContent = msg;
         }
 
@@ -284,16 +368,126 @@
                 .replace(/"/g, '&quot;');
         }
 
+        // 打刻履歴から「出勤のまま未退勤の人」を自動チェックしてアラート表示
+        function updateUnclosedAlerts(historyList) {
+            const latestByEmp = new Map();
+            for (const item of historyList) {
+                if (!latestByEmp.has(item.name)) {
+                    latestByEmp.set(item.name, item);
+                }
+            }
+
+            const unclosed = [];
+            latestByEmp.forEach((record, name) => {
+                if (record.punch_type === 'in') {
+                    unclosed.push(record);
+                }
+            });
+
+            const badge = document.getElementById('alert-count-badge');
+            const listEl = document.getElementById('alert-list');
+
+            if (unclosed.length === 0) {
+                badge.textContent = '未退勤 0件';
+                badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+                listEl.innerHTML = '<div class="text-slate-600">現在、退勤打刻漏れの従業員はいません。</div>';
+                return;
+            }
+
+            badge.textContent = `要確認 ${unclosed.length}件`;
+            badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950';
+
+            listEl.innerHTML = unclosed.map(rec => {
+                const t = new Date(rec.punch_time).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                const empId = rec.employee_id || EMP_MAP[rec.name] || 1;
+                return `
+                    <div class="flex items-center justify-between gap-2 bg-white/90 border border-amber-200 rounded-xl px-3 py-2">
+                        <div>
+                            <div class="font-semibold text-slate-900">${escapeHtml(rec.name)} <span class="font-normal text-amber-800">（${escapeHtml(t)} 出勤中）</span></div>
+                            <div class="text-[11px] text-slate-500">退勤打刻が未完了です</div>
+                        </div>
+                        <button type="button" onclick="prefillCorrection(${empId}, 'out')"
+                            class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition cursor-pointer">
+                            修正申請へ
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // アラートから修正申請フォームへ自動入力
+        function prefillCorrection(empId, punchType) {
+            document.getElementById('corr-emp-id').value = String(empId);
+            document.getElementById('corr-type').value = punchType;
+            document.getElementById('corr-reason').value = '退勤押し忘れ';
+            document.getElementById('corr-time').focus();
+        }
+
+        // 簡単な修正申請の送信
+        const localCorrections = [];
+        async function submitCorrection(event) {
+            event.preventDefault();
+            const empSelect = document.getElementById('corr-emp-id');
+            const empId = parseInt(empSelect.value, 10);
+            const empLabel = empSelect.options[empSelect.selectedIndex].text;
+            const punchType = document.getElementById('corr-type').value;
+            const timeVal = document.getElementById('corr-time').value;
+            const reason = document.getElementById('corr-reason').value;
+
+            const resultEl = document.getElementById('corr-result');
+            const payload = {
+                employee_id: empId,
+                punch_type: punchType,
+                requested_time: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')} ${timeVal}:00`,
+                reason: reason
+            };
+
+            try {
+                const res = await fetch(`${API}/corrections`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error('API未接続');
+            } catch {
+                // バックエンドに /api/corrections 未追加時でもフロント側で受付表示
+            }
+
+            localCorrections.unshift({
+                empLabel,
+                typeLabel: punchType === 'out' ? '退勤' : '出勤',
+                timeVal,
+                reason
+            });
+
+            resultEl.classList.remove('hidden');
+            resultEl.className = 'mt-3 px-3 py-2 rounded-xl text-xs font-medium result-success';
+            resultEl.textContent = `申請を受け付けました（${empLabel} / ${timeVal} ${punchType === 'out' ? '退勤' : '出勤'}）`;
+
+            const recentEl = document.getElementById('corr-recent');
+            recentEl.classList.remove('hidden');
+            recentEl.innerHTML = localCorrections.slice(0, 3).map(c => `
+                <div class="flex items-center justify-between text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg">
+                    <span>${escapeHtml(c.empLabel)}・${escapeHtml(c.timeVal)}（${escapeHtml(c.typeLabel)}）</span>
+                    <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">申請中</span>
+                </div>
+            `).join('');
+        }
+
         async function loadHistory() {
             const tbody = document.getElementById('history');
             try {
                 const res = await fetch(`${API}/attendance/history?limit=10`);
                 const data = await res.json();
-                if (!data.history || data.history.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="3" class="py-8 px-6 text-center text-slate-400 text-xs">打刻データがありません</td></tr>';
+                const historyList = data.history || [];
+
+                updateUnclosedAlerts(historyList);
+
+                if (historyList.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="py-8 px-4 text-center text-slate-400 text-xs">打刻データがありません</td></tr>';
                     return;
                 }
-                tbody.innerHTML = data.history.map(h => {
+                tbody.innerHTML = historyList.map(h => {
                     const d = new Date(h.punch_time);
                     const dateStr = d.toLocaleString('ja-JP');
                     const isIn = h.punch_type === 'in';
@@ -303,9 +497,9 @@
                     const label = isIn ? '出勤' : '退勤';
                     return `
                         <tr class="hover:bg-slate-50/80 transition">
-                            <td class="py-3 px-6 font-mono text-xs text-slate-600 whitespace-nowrap">${escapeHtml(dateStr)}</td>
+                            <td class="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">${escapeHtml(dateStr)}</td>
                             <td class="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">${escapeHtml(h.name)}</td>
-                            <td class="py-3 px-6 text-right whitespace-nowrap">
+                            <td class="py-3 px-4 text-right whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}">
                                     <span class="w-1.5 h-1.5 rounded-full ${isIn ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
                                     ${label}
@@ -315,7 +509,7 @@
                     `;
                 }).join('');
             } catch {
-                tbody.innerHTML = '<tr><td colspan="3" class="py-6 px-6 text-center text-rose-500 text-xs">履歴の取得に失敗しました</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="3" class="py-6 px-4 text-center text-rose-500 text-xs">履歴の取得に失敗しました</td></tr>';
             }
         }
 

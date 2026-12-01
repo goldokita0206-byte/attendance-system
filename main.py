@@ -194,6 +194,153 @@ def csv_download(year: int, month: int):
     output.seek(0)
     return StreamingResponse(output, media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename=report_{year}{month:02d}.csv"})
+from typing import Literal
+
+
+class CorrectionRequestCreate(BaseModel):
+    employee_id: int
+    punch_type: Literal["in", "out"]
+    requested_time: str  # 例: "2026-12-02T18:00:00" または "2026-12-02 18:00:00"
+    reason: str = ""
+
+
+def ensure_corrections_table():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS correction_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            employee_id INTEGER NOT NULL,
+            punch_type TEXT NOT NULL CHECK(punch_type IN ('in', 'out')),
+            requested_time TEXT NOT NULL,
+            reason TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'approved', 'rejected')),
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+
+ensure_corrections_table()
+
+
+@app.get("/api/attendance/alerts")
+def get_unclosed_alerts(min_hours: float = 0.0):
+    """直近の打刻が 'in' のまま退勤記録がない従業員を抽出（min_hoursで経過時間フィルタ可能）"""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT e.id AS employee_id, e.name, e.department, a.punch_type, a.punch_time
+        FROM employees e
+        JOIN attendance a ON a.id = (
+            SELECT id FROM attendance
+            WHERE employee_id = e.id
+            ORDER BY punch_time DESC, id DESC
+            LIMIT 1
+        )
+        WHERE e.is_active = 1 AND a.punch_type = 'in'
+        ORDER BY a.punch_time DESC
+    """)
+    rows = cur.fetchall()
+    conn.close()
+
+    now = datetime.now()
+    alerts = []
+    for r in rows:
+        row_dict = dict(r)
+        try:
+            punch_dt = datetime.fromisoformat(str(row_dict["punch_time"]).replace(" ", "T"))
+            elapsed_hours = round((now - punch_dt).total_seconds() / 3600, 1)
+        except ValueError:
+            elapsed_hours = 0.0
+        if elapsed_hours >= min_hours:
+            row_dict["elapsed_hours"] = elapsed_hours
+            alerts.append(row_dict)
+
+    return {"count": len(alerts), "alerts": alerts}
+
+
+@app.post("/api/corrections")
+def create_correction(req: CorrectionRequestCreate):
+    """打刻修正申請を登録"""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT id, name FROM employees WHERE id = ? AND is_active = 1", (req.employee_id,))
+    emp = cur.fetchone()
+    if not emp:
+        conn.close()
+        raise HTTPException(404, "従業員が見つかりません")
+
+    cur.execute("""
+        INSERT INTO correction_requests (employee_id, punch_type, requested_time, reason, status)
+        VALUES (?, ?, ?, ?, 'pending')
+    """, (req.employee_id, req.punch_type, req.requested_time, req.reason))
+    conn.commit()
+    req_id = cur.lastrowid
+    conn.close()
+    return {
+        "status": "success",
+        "id": req_id,
+        "employee_name": emp["name"],
+        "message": "修正申請を受け付けました"
+    }
+
+
+@app.get("/api/corrections")
+def list_corrections(status: str | None = None):
+    """修正申請一覧を取得"""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    if status:
+        cur.execute("""
+            SELECT c.id, c.employee_id, e.name AS employee_name, c.punch_type,
+                   c.requested_time, c.reason, c.status, c.created_at
+            FROM correction_requests c
+            JOIN employees e ON c.employee_id = e.id
+            WHERE c.status = ?
+            ORDER BY c.id DESC
+        """, (status,))
+    else:
+        cur.execute("""
+            SELECT c.id, c.employee_id, e.name AS employee_name, c.punch_type,
+                   c.requested_time, c.reason, c.status, c.created_at
+            FROM correction_requests c
+            JOIN employees e ON c.employee_id = e.id
+            ORDER BY c.id DESC
+        """)
+    rows = cur.fetchall()
+    conn.close()
+    return {"count": len(rows), "corrections": [dict(r) for r in rows]}
+
+
+@app.post("/api/corrections/{correction_id}/approve")
+def approve_correction(correction_id: int):
+    """修正申請を承認し、attendance テーブルへ打刻を反映"""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM correction_requests WHERE id = ?", (correction_id,))
+    corr = cur.fetchone()
+    if not corr:
+        conn.close()
+        raise HTTPException(404, "修正申請が見つかりません")
+    if corr["status"] != "pending":
+        conn.close()
+        raise HTTPException(400, "すでに処理済みの申請です")
+
+    iso_time = str(corr["requested_time"]).replace(" ", "T")
+    cur.execute("""
+        INSERT INTO attendance (employee_id, punch_type, punch_time)
+        VALUES (?, ?, ?)
+    """, (corr["employee_id"], corr["punch_type"], iso_time))
+
+    cur.execute("""
+        UPDATE correction_requests SET status = 'approved' WHERE id = ?
+    """, (correction_id,))
+    conn.commit()
+    conn.close()
+    return {"status": "success", "message": "修正申請を承認し、打刻履歴に反映しました"}
 
 if __name__ == "__main__":
     import uvicorn
