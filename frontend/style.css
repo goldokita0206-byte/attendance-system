@@ -1,26 +1,33 @@
 @charset "UTF-8";
 
 body {
-    font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
-    background-color: #f3f4f6;
+    font-family: "Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+    background: radial-gradient(circle at top, #f8fafc 0%, #eef2f6 100%);
+    color: #0f172a;
 }
 
 .punch-btn {
-    transition: transform 0.15s ease, opacity 0.15s ease;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
 }
+
+.punch-btn:hover {
+    box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.12);
+}
+
 .punch-btn:active {
-    transform: scale(0.97);
-    opacity: 0.9;
+    transform: scale(0.98);
 }
 
 .result-success {
-    background-color: #dcfce7;
-    color: #166534;
-    border-left: 4px solid #22c55e;
+    background-color: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+    border-left: 4px solid #10b981;
 }
 
 .result-error {
-    background-color: #fee2e2;
+    background-color: #fef2f2;
     color: #991b1b;
+    border: 1px solid #fecaca;
     border-left: 4px solid #ef4444;
 }
