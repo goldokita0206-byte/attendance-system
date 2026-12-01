@@ -1,0 +1,26 @@
+@charset "UTF-8";
+
+body {
+    font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+    background-color: #f3f4f6;
+}
+
+.punch-btn {
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.punch-btn:active {
+    transform: scale(0.97);
+    opacity: 0.9;
+}
+
+.result-success {
+    background-color: #dcfce7;
+    color: #166534;
+    border-left: 4px solid #22c55e;
+}
+
+.result-error {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border-left: 4px solid #ef4444;
+}

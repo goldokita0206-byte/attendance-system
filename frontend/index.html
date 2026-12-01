@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>勤怠管理 - QR打刻</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center">
+    <div class="bg-white rounded-xl shadow-lg p-8 w-full max-w-md">
+        <h1 class="text-2xl font-bold text-center text-green-700 mb-6">勤怠管理システム</h1>
+
+        <!-- タブ切り替え -->
+        <div class="flex mb-6 border-b">
+            <button id="tab-id" class="flex-1 py-2 border-b-2 border-green-600 text-green-700 font-bold" onclick="switchTab('id')">ID打刻</button>
+            <button id="tab-qr" class="flex-1 py-2 text-gray-500" onclick="switchTab('qr')">QR打刻</button>
+        </div>
+
+        <!-- ID打刻フォーム -->
+        <div id="panel-id" class="space-y-4">
+            <label class="block">
+                <span class="text-gray-700">従業員ID (1=山田, 2=佐藤, 3=鈴木)</span>
+                <input type="number" id="emp-id" class="mt-1 block w-full rounded border-gray-300 shadow-sm border px-3 py-2" value="1">
+            </label>
+            <div class="flex gap-4">
+                <button onclick="punchById('in')" class="punch-btn flex-1 bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">出勤</button>
+                <button onclick="punchById('out')" class="punch-btn flex-1 bg-red-500 text-white py-3 rounded-lg font-bold hover:bg-red-600">退勤</button>
+            </div>
+        </div>
+
+        <!-- QR打刻フォーム -->
+        <div id="panel-qr" class="space-y-4 hidden">
+            <div class="text-center">
+                <label class="block mb-2 text-gray-700">QRコード画像を選択</label>
+                <input type="file" id="qr-file" accept="image/*" class="hidden" onchange="previewQR()">
+                <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:bg-gray-50" onclick="document.getElementById('qr-file').click()">
+                    <div class="text-gray-500">クリックして画像を選択</div>
+                </div>
+                <img id="preview-img" class="mt-3 hidden max-h-32 mx-auto rounded">
+            </div>
+            <div class="flex gap-4">
+                <button onclick="punchByQR('in')" class="punch-btn flex-1 bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700">QRで出勤</button>
+                <button onclick="punchByQR('out')" class="punch-btn flex-1 bg-red-500 text-white py-3 rounded-lg font-bold hover:bg-red-600">QRで退勤</button>
+            </div>
+        </div>
+
+        <!-- 結果表示 -->
+        <div id="result" class="mt-4 p-3 rounded hidden"></div>
+
+        <hr class="my-4">
+        <h3 class="font-bold text-gray-700">打刻履歴（最新10件）</h3>
+        <div id="history" class="text-sm text-gray-600 space-y-1">読み込み中...</div>
+    </div>
+    <script>
+        const API = 'http://127.0.0.1:8000/api';
+
+        function switchTab(mode) {
+            document.getElementById('panel-id').classList.toggle('hidden', mode !== 'id');
+            document.getElementById('panel-qr').classList.toggle('hidden', mode !== 'qr');
+            document.getElementById('tab-id').classList.toggle('border-green-600', mode === 'id');
+            document.getElementById('tab-id').classList.toggle('text-green-700', mode === 'id');
+            document.getElementById('tab-id').classList.toggle('text-gray-500', mode !== 'id');
+            document.getElementById('tab-qr').classList.toggle('border-green-600', mode === 'qr');
+            document.getElementById('tab-qr').classList.toggle('text-green-700', mode === 'qr');
+            document.getElementById('tab-qr').classList.toggle('text-gray-500', mode !== 'qr');
+            hideResult();
+        }
+
+        function previewQR() {
+            const fileInput = document.getElementById('qr-file');
+            const preview = document.getElementById('preview-img');
+            if (fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    preview.src = e.target.result;
+                    preview.classList.remove('hidden');
+                };
+                reader.readAsDataURL(fileInput.files[0]);
+            }
+        }
+
+        function showResult(msg, isError = false) {
+            const el = document.getElementById('result');
+            el.style.display = 'block';
+            el.className = `mt-4 p-3 rounded ${isError ? 'result-error' : 'result-success'}`;
+            el.textContent = msg;
+        }
+        function hideResult() {
+            document.getElementById('result').style.display = 'none';
+        }
+
+        async function punchById(type) {
+            const empId = document.getElementById('emp-id').value;
+            try {
+                const res = await fetch(`${API}/attendance/punch`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({employee_id: parseInt(empId), punch_type: type})
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || data.message);
+                showResult(data.message);
+                loadHistory();
+            } catch (err) {
+                showResult('エラー: ' + err.message, true);
+            }
+        }
+
+        async function punchByQR(type) {
+            const fileInput = document.getElementById('qr-file');
+            if (!fileInput.files[0]) {
+                showResult('先にQRコード画像を選択してください', true);
+                return;
+            }
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            try {
+                const res = await fetch(`${API}/attendance/scan-qr?punch_type=${type}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || data.message);
+                showResult(`${data.employee_name}: ${data.message}`);
+                loadHistory();
+            } catch (err) {
+                showResult('エラー: ' + err.message, true);
+            }
+        }
+
+        async function loadHistory() {
+            const res = await fetch(`${API}/attendance/history?limit=10`);
+            const data = await res.json();
+            const list = document.getElementById('history');
+            if (data.history.length === 0) {
+                list.innerHTML = '<div class="text-gray-400">打刻データがありません</div>';
+                return;
+            }
+            list.innerHTML = data.history.map(h => {
+                const d = new Date(h.punch_time);
+                const dateStr = d.toLocaleString('ja-JP');
+                const typeLabel = h.punch_type === 'in' ? '🟢 出勤' : '🔴 退勤';
+                return `<div class="py-1 border-b border-gray-100">${h.name}：${typeLabel} ${dateStr}</div>`;
+            }).join('');
+        }
+        loadHistory();
+    </script>
+</body>
+</html>
