@@ -52,6 +52,32 @@
         <h3 class="font-bold text-gray-700">打刻履歴（最新10件）</h3>
         <div id="history" class="text-sm text-gray-600 space-y-1">読み込み中...</div>
     </div>
+
+<!-- 月次レポートCSV出力 -->
+<div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #e5e7eb;">
+  <h3 style="font-size: 14px; font-weight: 600; color: #4b5563; margin-bottom: 10px;">📊 月次レポート出力</h3>
+  <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+    <input type="month" id="reportMonth" style="padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 14px;">
+    <button onclick="downloadCSV()" style="padding: 6px 16px; background: #3b82f6; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">CSVをダウンロード</button>
+  </div>
+</div>
+
+<script>
+// 今日の年月を初期値に設定
+document.getElementById('reportMonth').valueAsDate = new Date();
+
+function downloadCSV() {
+  const monthValue = document.getElementById('reportMonth').value;
+  if (!monthValue) {
+    alert('年月を選択してください');
+    return;
+  }
+  const [year, month] = monthValue.split('-');
+  window.open(`/api/reports/csv?year=${year}&month=${month}`, '_blank');
+}
+</script>
+
+
     <script>
         const API = 'http://127.0.0.1:8000/api';
 
